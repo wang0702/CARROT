@@ -365,7 +365,7 @@ def main():
 
     # Load data
     passages_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'document_passages.json'
-    queries_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'queries.tsv'
+    train_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'train.tsv'
     faiss_dir = PROJECT_ROOT / 'data' / 'wikipassage' / 'faiss_index_backup'
 
     with open(passages_file, 'r') as f:
@@ -376,7 +376,7 @@ def main():
                         help='Maximum number of queries to process (default: 1)')
     args = parser.parse_args()
 
-    wiki_df = pd.read_csv(queries_file, sep='\t')
+    wiki_df = pd.read_csv(train_file, sep='\t')
 
     if args.max_queries:
         wiki_df = wiki_df.head(args.max_queries)
@@ -447,10 +447,10 @@ def main():
         nodes = []
         chunk_texts = []
 
-        for score, idx in zip(scores[0], indices[0]):
-            if idx < 0 or idx >= len(chunk_metadata):
+        for score, chunk_idx in zip(scores[0], indices[0]):
+            if chunk_idx < 0 or chunk_idx >= len(chunk_metadata):
                 continue
-            meta = chunk_metadata[idx]
+            meta = chunk_metadata[chunk_idx]
             chunk_text = meta['text']
             chunk_texts.append(chunk_text)
 

@@ -26,8 +26,6 @@ class MCTS:
         return max(valid_nodes, key=lambda node: node.ucb1(parent_visits, self.C, self.lambda_, self.budget))
 
     def _filter_by_budget(self, nodes):
-        if not self.tokenizer:
-            return nodes
         enc = tiktoken.get_encoding("cl100k_base")
         return [node for node in nodes if len(enc.encode(node.concat_text)) <= self.budget]
 
@@ -130,7 +128,7 @@ class MCTS:
 
         collect(node)
 
-        if self.tokenizer and all_nodes:
+        if all_nodes:
             enc = tiktoken.get_encoding("cl100k_base")
             valid_nodes = [n for n in all_nodes
                           if len(enc.encode(n.concat_text)) <= self.budget]
