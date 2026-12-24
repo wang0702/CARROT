@@ -365,7 +365,7 @@ def main():
 
     # Load data
     passages_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'document_passages.json'
-    test_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'test.tsv'
+    queries_file = PROJECT_ROOT / 'data' / 'wikipassage' / 'queries.tsv'
     faiss_dir = PROJECT_ROOT / 'data' / 'wikipassage' / 'faiss_index_backup'
 
     with open(passages_file, 'r') as f:
@@ -376,7 +376,7 @@ def main():
                         help='Maximum number of queries to process (default: 1)')
     args = parser.parse_args()
 
-    wiki_df = pd.read_csv(test_file, sep='\t')
+    wiki_df = pd.read_csv(queries_file, sep='\t')
 
     if args.max_queries:
         wiki_df = wiki_df.head(args.max_queries)

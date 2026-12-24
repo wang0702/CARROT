@@ -72,7 +72,7 @@ Organize your dataset in a similar structure to `data/wikipassage/`:
     }
   }
   ```
-- `test.tsv`: Questions with columns: `Question`, `DocumentID`, `RelevantPassages`
+- `queries.tsv`: Questions with columns: `Question`, `DocumentID`, `RelevantPassages`
 
 ### Step 2: Build FAISS Index
 

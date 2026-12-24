@@ -624,7 +624,7 @@ def process_question(row, passages, query_engine_vector, llm, use_llama3, rerank
 
 def evaluate_wiki(logger, build_index=False, use_llama3=False):
     # Load the dataset
-    wiki_df = pd.read_csv('./WikiPassageQA/test.tsv', sep='\t')
+    wiki_df = pd.read_csv('./WikiPassageQA/queries.tsv', sep='\t')
     Settings.embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-large-en-v1.5", embed_batch_size=16)
 
     with open('./WikiPassageQA/document_passages.json', 'r', encoding='utf-8') as file:
@@ -714,7 +714,7 @@ def evaluate_wiki(logger, build_index=False, use_llama3=False):
 
 def evaluate_wiki_baseline(logger, build_index=False, use_llama3=False):
     # Load the dataset
-    wiki_df = pd.read_csv('./WikiPassageQA/test.tsv', sep='\t')
+    wiki_df = pd.read_csv('./WikiPassageQA/queries.tsv', sep='\t')
     wiki_df = wiki_df[70:80]
     Settings.embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-large-en-v1.5", embed_batch_size=16)
 
