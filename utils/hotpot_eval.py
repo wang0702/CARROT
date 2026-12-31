@@ -1,125 +1,75 @@
-from llama_index.core import Settings, VectorStoreIndex
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
-from llama_index.llms.ollama import Ollama
-from llama_index.core.schema import Document
+import argparse
 import json
-from eval import calculate_f1
-import config
 import time
-from typing import Dict, List, Tuple, Any
+from typing import Callable, Tuple
+
+if __package__:
+    from .eval import calculate_f1
+else:
+    from eval import calculate_f1
+
 
 def setup_llama_index():
-    # Initialize settings
+    from llama_index.core import Settings
+    from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+    from llama_index.llms.ollama import Ollama
+
     Settings.embed_model = HuggingFaceEmbedding(
-        model_name="BAAI/bge-large-en-v1.5", 
-        embed_batch_size=16
+        model_name="BAAI/bge-large-en-v1.5", embed_batch_size=16
     )
     Settings.llm = Ollama(model="llama3", request_timeout=90.0)
 
-def query_with_vector_search(document: str, query: str) -> Tuple[str, float]:
-    """
-    Query documents using vector search method
-    
-    Args:
-        document: Document content
-        query: Query question
-    
-    Returns:
-        Answer result and query latency time
-    """
-    start_time = time.time()
-    
-    # Create document and index
-    doc = Document(text=document)
-    index = VectorStoreIndex.from_documents([doc])
-    query_engine = index.as_query_engine()
-    
-    # Get answer for the question
-    response = query_engine.query(query)
-    
-    end_time = time.time()
-    latency = end_time - start_time
-    
-    return str(response), latency
 
-def process_single_qa(qa_item: Dict[str, Any], retrieval_method: callable) -> Dict[str, float]:
-    """
-    Process a single QA pair
-    
-    Args:
-        qa_item: QA pair data
-        retrieval_method: Retrieval method function
-    
-    Returns:
-        Dictionary containing evaluation metrics
-    """
-    # Create document from all context
-    context = ""
-    for title, sentences in qa_item.get('context', []):
-        for sentence in sentences:
-            context += f"{title}: {sentence}\n"
-    
-    # Get answer using specified retrieval method
-    question = qa_item['question']
-    response, latency = retrieval_method(context, question)
-    
-    # Calculate F1 score
-    metrics = calculate_f1(response, qa_item['answer'])
-    metrics['latency'] = latency
-    
+def query_with_vector_search(document: str, query: str) -> Tuple[str, float]:
+    from llama_index.core import VectorStoreIndex
+    from llama_index.core.schema import Document
+
+    start = time.perf_counter()
+    index = VectorStoreIndex.from_documents([Document(text=document)])
+    response = index.as_query_engine().query(query)
+    return str(response), time.perf_counter() - start
+
+
+def process_single_qa(qa_item: dict, retrieval_method: Callable) -> dict:
+    context = "".join(f"{title}: {sentence}\n"
+                      for title, sentences in qa_item["context"] for sentence in sentences)
+    response, latency = retrieval_method(context, qa_item["question"])
+    metrics = calculate_f1(response, qa_item["answer"])
+    metrics["latency"] = latency
     return metrics
 
-def evaluate_hotpot_qa(file_path: str, retrieval_method: callable = query_with_vector_search):
-    """
-    Evaluate HotpotQA dataset
-    
-    Args:
-        file_path: Dataset file path
-        retrieval_method: Retrieval method function
-    
-    Returns:
-        Average evaluation metrics
-    """
-    # Setup LlamaIndex
-    setup_llama_index()
-    
-    # Read the HotpotQA dataset
-    with open(file_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-        data = data[:100]  # Only process first 10 questions
-    
-    total_metrics = {
-        'em': 0.0,
-        'f1': 0.0,
-        'precision': 0.0,
-        'recall': 0.0,
-        'latency': 0.0
-    }
-    
-    # Process each QA pair
-    for i, qa_item in enumerate(data):
-        print(f"Processing question {i+1}/{len(data)}")
-        metrics = process_single_qa(qa_item, retrieval_method)
-        
-        # Accumulate metrics
-        for key in total_metrics:
-            total_metrics[key] += metrics[key]
-            
-        # Print intermediate results
-        print(f"Current metrics for question {i+1}:")
-        print(json.dumps(metrics, indent=2))
-    
-    # Calculate averages
-    num_questions = len(data)
-    avg_metrics = {
-        key: value/num_questions 
-        for key, value in total_metrics.items()
-    }
-    
-    return avg_metrics
+
+def evaluate_hotpot_qa(file_path, retrieval_method=query_with_vector_search, *, limit=None):
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be positive")
+    with open(file_path, encoding="utf-8") as source:
+        data = json.load(source)
+    if not isinstance(data, list) or not data:
+        raise ValueError("Expected a nonempty HotpotQA list")
+    total = len(data)
+    if limit is not None:
+        data = data[:limit]
+    for i, item in enumerate(data, 1):
+        if not isinstance(item.get("answer"), str) or not item["answer"].strip():
+            raise ValueError(f"Row {i} has no reference answer. Use a labeled split for F1/EM.")
+    if retrieval_method is query_with_vector_search:
+        setup_llama_index()
+
+    sums = dict.fromkeys(("em", "f1", "precision", "recall", "latency"), 0.0)
+    for item in data:
+        metrics = process_single_qa(item, retrieval_method)
+        for name in sums:
+            sums[name] += metrics[name]
+    return {"num_questions": len(data), "total_questions": total, "limit": limit,
+            **{name: value / len(data) for name, value in sums.items()}}
+
 
 if __name__ == "__main__":
-    file_path = ''
-    results = evaluate_hotpot_qa(file_path)
-    print("\nFinal Average Metrics:")
-    print(json.dumps(results, indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("file_path")
+    parser.add_argument("--limit", type=int, help="Debug only: evaluate the first N rows")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(evaluate_hotpot_qa(args.file_path, limit=args.limit), indent=2))
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))

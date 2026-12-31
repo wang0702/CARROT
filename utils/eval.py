@@ -1,9 +1,6 @@
-import sys
-import ujson as json
 import re
 import string
 from collections import Counter
-import pickle
 
 def normalize_answer(s):
 
@@ -61,16 +58,6 @@ def evaluate_answer(prediction, gold):
     return metrics
 
 def calculate_f1(prediction_str, gold_str):
-    """
-    Calculate F1 score for a single prediction against the gold answer
-    
-    Args:
-        prediction_str: Predicted answer string
-        gold_str: Gold standard answer string
-    
-    Returns:
-        Dictionary containing em, f1, precision, recall metrics
-    """
     return evaluate_answer(prediction_str, gold_str)
 
 if __name__ == '__main__':

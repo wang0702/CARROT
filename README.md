@@ -14,11 +14,9 @@ CARROT addresses three key challenges in RAG systems:
 ## Installation
 
 ```bash
-# Create environment
 conda create -n rag_new python=3.10
 conda activate rag_new
 
-# Install dependencies
 pip install -r requirements.txt
 ```
 
@@ -27,8 +25,8 @@ pip install -r requirements.txt
 Edit `core/config.py` with your API keys:
 
 ```python
-API_KEY_1 = "sk-your-openai-api-key-here"          # OpenAI API
-API_OPENROUTER = "sk-or-v1-your-openrouter-key"   # OpenRouter API (fallback)
+API_KEY_1 = "sk-your-openai-api-key-here"
+API_OPENROUTER = "sk-or-v1-your-openrouter-key"
 ```
 
 Get keys from: [OpenAI](https://platform.openai.com/api-keys) | [OpenRouter](https://openrouter.ai/keys)
@@ -38,23 +36,19 @@ Get keys from: [OpenAI](https://platform.openai.com/api-keys) | [OpenRouter](htt
 ### 1. Train Configuration Agent (Optional)
 
 ```bash
-# Train on provided dummy training data
 python main_train.py
 ```
 
-This trains the configuration agent to predict optimal reranker and MCTS parameters. The trained model will be saved to `models/siamese_model.pth`.
+This uses the provided dummy data to train the configuration agent to predict optimal reranker and MCTS parameters. The trained model will be saved to `models/siamese_model.pth`.
 
 ### 2. Run Demo
 
 ```bash
-# With fixed configuration (Jina-v2 reranker)
 python main.py
-
-# With configuration agent (auto-selects reranker)
 python main.py --agent
 ```
 
-The demo queries a built-in document collection about MCTS and chunk retrieval, demonstrating the full pipeline.
+The demo uses Jina-v2 by default. Use `--agent` to predict the configuration.
 
 ## Advanced: Train on Your Own Dataset
 
@@ -102,6 +96,13 @@ python main_train.py
 
 The trained model will be saved to `models/siamese_model.pth`.
 
+## Evaluation
+
+Run `python -m core.evaluate run.csv` with one prediction per question and columns
+`Question`, `ROUGE-1`, `ROUGE-2`, and `ROUGE-L`. Multiple files are scored separately.
+The HotpotQA and WikiPassageQA baselines use all labeled rows by default. The WikiPassageQA reader
+corrects passage ID `68bu` to `68` for QID 1421, verified against [FlashRAG](https://huggingface.co/datasets/RUC-NLPIR/FlashRAG_datasets/blob/main/wikipassageqa/test.jsonl).
+
 ## How It Works
 
 ### MCTS Search Process
@@ -140,10 +141,10 @@ Optional neural predictor that selects optimal reranker and parameters per query
 
 ```
 CARROT/
-├── main.py                     # Demo script
-├── main_train.py              # Training script
-├── agents/                    # Configuration agent
-├── core/                      # MCTS implementation
-├── data/                      # Dataset scripts
-└── models/                    # Trained models
+├── main.py
+├── main_train.py
+├── agents/
+├── core/
+├── data/
+└── models/
 ```
